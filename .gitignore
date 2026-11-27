@@ -1,0 +1,14 @@
+.DS_Store
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Anchor / Rust
+target/
+.anchor/
+test-ledger/
+
+# keys never go to git
+*-keypair.json
+id.json

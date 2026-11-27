@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "fuzzy.fun",
+    "slug": "fuzzy-fun",
+    "version": "0.1.0",
+    "scheme": "fuzzy",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#03140A",
+    "icon": "./assets/images/icon.png",
+    "android": {
+      "package": "fun.fuzzy.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon-foreground.png",
+        "backgroundImage": "./assets/images/adaptive-icon-background.png",
+        "monochromeImage": "./assets/images/adaptive-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 220,
+          "backgroundColor": "#03140A"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#46E824"
+        }
+      ],
+      "expo-status-bar",
+      "expo-audio",
+      "expo-video",
+      "expo-image",
+      "expo-font",
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-build-properties"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "ios": {
+      "bundleIdentifier": "fun.fuzzy.app"
+    }
+  }
+}

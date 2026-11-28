@@ -17,7 +17,7 @@ import { useGame } from '@/features/game/store';
 import { cancelReminder, PENDING, remindMe, remindWhenScheduled } from '@/features/reminders/reminders';
 import { copy, t } from '@/lib/copy';
 import { ago, atHandle, clock, dayAndTime, sol } from '@/lib/format';
-import { useServerNow } from '@/lib/time';
+import { syncClock, useServerNow } from '@/lib/time';
 import { useSettings } from '@/store/settings';
 import { colors, fonts, radius } from '@/theme';
 import type { GameSummary, RefundsResponse } from '@/types/protocol';
@@ -34,15 +34,25 @@ export default function HomeScreen() {
   const me = useGame((s) => s.me);
   const wallet = useSettings((s) => s.wallet);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // Bumped by pull-to-refresh so the unclaimed-refund card asks the server again.
+  const [pulls, setPulls] = useState(0);
+
+  const refresh = useCallback(async () => {
+    await syncClock();
+    await useGame.getState().refresh();
+    setPulls((n) => n + 1);
+  }, []);
 
   const joined = me?.status === 'in';
   // A finished game stays in the store until the next one is scheduled.
   const upcoming = game && (game.status === 'scheduled' || game.status === 'live') ? game : null;
 
   return (
-    <Screen edges={['top']}>
+    // The toast sits outside the scrolling screen, so it stays put at the top.
+    <View style={styles.root}>
+    <Screen edges={['top']} onRefresh={refresh}>
       <Header position="flex-start" wallet={wallet ? <WalletChip address={wallet.address} /> : undefined} />
-      <UnclaimedRefunds gameKey={`${game?.id}:${game?.status}`} onNotice={setNotice} />
+      <UnclaimedRefunds gameKey={`${game?.id}:${game?.status}:${pulls}`} onNotice={setNotice} />
 
       {loading ? (
         <View style={styles.center}>
@@ -56,12 +66,13 @@ export default function HomeScreen() {
         <NextGame game={upcoming} onNotice={setNotice} />
       )}
 
+    </Screen>
       <Toast
         message={notice?.text ?? null}
         variant={notice?.variant ?? 'error'}
         onHide={() => setNotice(null)}
       />
-    </Screen>
+    </View>
   );
 }
 
@@ -297,6 +308,7 @@ export async function toggleGameReminder(game: GameSummary): Promise<boolean> {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   center: {
     flex: 1,
     justifyContent: 'center',

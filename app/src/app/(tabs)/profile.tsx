@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import Avatar from '@/components/ui/Avatar';
 import Card from '@/components/ui/Card';
-import Screen from '@/components/ui/Screen';
+import Screen, { useRefresh } from '@/components/ui/Screen';
 import Toast from '@/components/ui/Toast';
 import { useSession } from '@/features/auth/session';
 import { signOut } from '@/features/auth/signIn';
@@ -25,18 +25,18 @@ export default function ProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const load = useCallback(
+    () =>
+      api
+        .me()
+        .then(setMe)
+        .catch(() => {}),
+    [],
+  );
   useEffect(() => {
-    let cancelled = false;
-    api
-      .me()
-      .then((response) => {
-        if (!cancelled) setMe(response);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    load();
+  }, [load]);
+  const refreshControl = useRefresh(load);
 
   // Before the server answers, fall back to what the session already knows.
   const meta = user?.user_metadata as
@@ -69,7 +69,7 @@ export default function ProfileScreen() {
 
   return (
     <Screen edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} refreshControl={refreshControl}>
         <Text style={styles.title}>{copy.profile.title}</Text>
 
         <View style={styles.identity}>

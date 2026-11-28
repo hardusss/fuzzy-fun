@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Avatar from '@/components/ui/Avatar';
 import Card from '@/components/ui/Card';
-import Screen from '@/components/ui/Screen';
+import Screen, { useRefresh } from '@/components/ui/Screen';
 import { api, ApiError } from '@/lib/api';
 import { copy } from '@/lib/copy';
 import { atHandle, sol } from '@/lib/format';
@@ -20,22 +20,33 @@ export default function TopScreen() {
   const [data, setData] = useState<LeaderboardResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Only the answer to the latest request counts (the period can change mid-flight).
+  const latest = useRef(0);
+  const load = useCallback(
+    (which: LeaderboardPeriod) => {
+      const request = ++latest.current;
+      return api
+        .leaderboard(which)
+        .then((response) => {
+          if (request !== latest.current) return;
+          setData(response);
+          setError(null);
+        })
+        .catch((e) => {
+          if (request !== latest.current) return;
+          setError(e instanceof ApiError && e.code === 'offline' ? copy.errors.offline : copy.errors.generic);
+        });
+    },
+    [],
+  );
+
   useEffect(() => {
-    let cancelled = false;
     setData(null);
     setError(null);
-    api
-      .leaderboard(period)
-      .then((response) => {
-        if (!cancelled) setData(response);
-      })
-      .catch((e) => {
-        if (!cancelled) setError(e instanceof ApiError && e.code === 'offline' ? copy.errors.offline : copy.errors.generic);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [period]);
+    load(period);
+  }, [period, load]);
+
+  const refreshControl = useRefresh(useCallback(() => load(period), [load, period]));
 
   const rows = data?.rows ?? [];
   // The podium needs all three places; with fewer players everything goes in the list.
@@ -65,21 +76,20 @@ export default function TopScreen() {
         })}
       </View>
 
-      {error ? (
-        <View style={styles.center}>
-          <Text style={styles.empty}>{error}</Text>
-        </View>
-      ) : !data ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      ) : rows.length === 0 ? (
-        <View style={styles.center}>
-          <Text style={styles.empty}>{copy.top.empty}</Text>
-        </View>
+      {error || !data || rows.length === 0 ? (
+        // One scroll view for every "nothing to list" state, so it can be pulled to reload too.
+        <ScrollView contentContainerStyle={styles.centerScroll} showsVerticalScrollIndicator={false} refreshControl={refreshControl}>
+          {error ? (
+            <Text style={styles.empty}>{error}</Text>
+          ) : !data ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <Text style={styles.empty}>{copy.top.empty}</Text>
+          )}
+        </ScrollView>
       ) : (
         <>
-          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} refreshControl={refreshControl}>
             {podium.length === 3 ? (
               <View style={styles.podium}>
                 <PodiumPlace row={podium[1]} size={58} color={colors.lime} />
@@ -141,7 +151,7 @@ function Row({ row, mine }: { row: LeaderboardRow; mine: boolean }) {
 
 const styles = StyleSheet.create({
   title: { color: colors.text, fontFamily: fonts.heading, fontSize: 28, marginTop: 4 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  centerScroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
   empty: {
     color: colors.textSecondary,
     fontFamily: fonts.body,

@@ -42,6 +42,7 @@ export default function GameScreen() {
   const [claimState, setClaimState] = useState<'idle' | 'busy' | 'done'>('idle');
   const [error, setError] = useState<string | null>(null);
   const reminderOn = useSettings((s) => s.reminderGameId === PENDING);
+  const walletAddress = useSettings((s) => s.wallet?.address ?? null);
 
   // Freeze the result while this game is still the store's game.
   useEffect(() => {
@@ -135,7 +136,13 @@ export default function GameScreen() {
     : ended;
 
   const me = current ? store.me : ended?.me ?? null;
-  const showOut = current && me?.status === 'out' && store.outAt !== null && !seenOut;
+  // A player can win after going out: when nobody is left standing, the ones who lasted
+  // longest take the pot. The list of winners says so before the app's own status does.
+  const iWon =
+    result !== null &&
+    result.finished.payoutLamports > 0 &&
+    (result.me?.status === 'winner' || result.finished.winners.some((w) => w.userId === user?.id));
+  const showOut = current && me?.status === 'out' && store.outAt !== null && !seenOut && !iWon;
 
   let body: React.ReactNode;
 
@@ -156,8 +163,8 @@ export default function GameScreen() {
     );
   } else if (result) {
     body =
-      result.me?.status === 'winner' && result.finished.payoutLamports > 0 ? (
-        <WinnerView finished={result.finished} wallet={result.me.wallet} onDone={goHome} />
+      iWon ? (
+        <WinnerView finished={result.finished} wallet={result.me?.wallet ?? walletAddress} onDone={goHome} />
       ) : (
         <ResultsView
           finished={result.finished}

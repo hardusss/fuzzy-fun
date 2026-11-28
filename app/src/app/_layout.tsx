@@ -10,22 +10,38 @@ import {
   Inter_600SemiBold,
 } from '@expo-google-fonts/inter';
 import { colors } from '@/theme';
+import { SessionProvider, useSession } from '@/features/auth/session';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
+  return (
+    <SessionProvider>
+      <RootNavigator />
+    </SessionProvider>
+  );
+}
+
+function RootNavigator() {
+  const [fontsLoaded, fontsError] = useFonts({
     Poppins_700Bold,
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
   });
+  const { session, loading } = useSession();
+
+  // The splash stays up until both the fonts and the saved session are known,
+  // so the welcome screen never flashes for a signed-in user.
+  const ready = (fontsLoaded || !!fontsError) && !loading;
 
   useEffect(() => {
-    if (loaded || error) SplashScreen.hideAsync();
-  }, [loaded, error]);
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
 
-  if (!loaded && !error) return null;
+  if (!ready) return null;
+
+  const signedIn = !!session;
 
   return (
     <>
@@ -35,7 +51,19 @@ export default function RootLayout() {
           headerShown: false,
           contentStyle: { backgroundColor: colors.bg },
         }}
-      />
+      >
+        <Stack.Screen name="index" />
+
+        {/* A screen whose guard is false cannot be opened. When the guard flips
+            (sign-in or sign-out) the router leaves it and index redirects again. */}
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="(auth)/welcome" />
+        </Stack.Protected>
+
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)/home" />
+        </Stack.Protected>
+      </Stack>
     </>
   );
 }

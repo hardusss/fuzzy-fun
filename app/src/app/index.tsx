@@ -1,9 +1,10 @@
-import WelcomeScreen from "./(auth)/welcome";
+import { Redirect } from 'expo-router';
+import { useSession } from '@/features/auth/session';
 
-// Placeholder screen: proves that the background, mascot and theme are wired up.
-// Replace it with the welcome screen (see docs/design/screens.png).
+// Entry point. It draws nothing: it only sends the user to the right place.
+// The root layout waits for the saved session before rendering, so it is known here.
 export default function Index() {
-  return (
-    <WelcomeScreen />
-  );
+  const { session } = useSession();
+
+  return <Redirect href={session ? '/home' : '/welcome'} />;
 }

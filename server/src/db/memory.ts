@@ -95,6 +95,11 @@ export class MemoryStore implements Store {
   async getProfile(userId: string) {
     return this.profiles.get(userId) ?? null;
   }
+  async ensureProfile(userId: string) {
+    if (!this.profiles.has(userId)) {
+      this.profiles.set(userId, { id: userId, handle: `guest_${userId.slice(0, 4)}`, isGuest: true, wallet: null });
+    }
+  }
   async getProfiles(userIds: string[]) {
     return userIds.map((id) => this.profiles.get(id)).filter((p) => p !== undefined);
   }

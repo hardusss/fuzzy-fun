@@ -319,6 +319,27 @@ export class SupabaseStore implements Store {
     return data ? toProfile(data) : null;
   }
 
+  async ensureProfile(userId: string): Promise<void> {
+    const { data: existing, error } = await this.db.from('profiles').select('id').eq('id', userId).maybeSingle();
+    if (error) fail('ensureProfile', error);
+    if (existing) return;
+
+    // Same rule as the profile_handle() function in the migration: the X handle, or guest_xxxx.
+    const { data } = await this.db.auth.admin.getUserById(userId);
+    const meta = (data?.user?.user_metadata ?? {}) as { user_name?: unknown; preferred_username?: unknown };
+    const fromX = [meta.user_name, meta.preferred_username].find((v) => typeof v === 'string' && v.trim() !== '');
+    const handle =
+      typeof fromX === 'string'
+        ? fromX.trim().replace(/^@+/, '')
+        : `guest_${Math.random().toString(16).slice(2, 6)}`;
+
+    const { error: insertError } = await this.db
+      .from('profiles')
+      .upsert({ id: userId, handle, is_guest: data?.user?.is_anonymous ?? false }, { onConflict: 'id', ignoreDuplicates: true });
+    if (insertError) fail('ensureProfile', insertError);
+    log.info(`profile created for ${userId} as ${handle}`);
+  }
+
   async getProfiles(userIds: string[]): Promise<Profile[]> {
     const out: Profile[] = [];
     for (let i = 0; i < userIds.length; i += 100) {

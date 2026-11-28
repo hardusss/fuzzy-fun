@@ -123,6 +123,9 @@ export interface Store {
   getResult(gameId: string, userId: string): Promise<Result | null>;
 
   getProfile(userId: string): Promise<Profile | null>;
+  // Makes sure the user has a profile row. Normally a database trigger creates it at
+  // sign-up; this covers accounts that are older than that trigger.
+  ensureProfile(userId: string): Promise<void>;
   getProfiles(userIds: string[]): Promise<Profile[]>;
   setProfileWallet(userId: string, wallet: string): Promise<void>;
 

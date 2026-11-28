@@ -116,12 +116,22 @@ export function createRouter(deps: RouterDeps): (req: Request) => Promise<Respon
   // One join/leave at a time per user and game.
   const userLocks = new KeyedLock();
 
+  const withProfile = new Set<string>();
+
   async function user(req: Request): Promise<string> {
     const header = req.headers.get('authorization') ?? '';
     const token = /^Bearer\s+(.+)$/i.exec(header)?.[1]?.trim();
     if (!token) throw new ApiFail('unauthorized', 'Sign in first.');
     const userId = await auth.userIdFromToken(token);
     if (!userId) throw new ApiFail('unauthorized', 'Your session has expired. Sign in again.');
+    // Once per user per server run. A failure here must not lock the user out; the
+    // routes that need the profile will report it themselves.
+    if (!withProfile.has(userId)) {
+      await store
+        .ensureProfile(userId)
+        .then(() => withProfile.add(userId))
+        .catch((e) => log.error(`could not make sure ${userId} has a profile`, e));
+    }
     return userId;
   }
 

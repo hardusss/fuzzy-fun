@@ -1,0 +1,356 @@
+import { useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useRouter } from 'expo-router';
+import ConnectWalletSheet from '@/components/game/ConnectWalletSheet';
+import Mascot from '@/components/mascot/mascot';
+import CustomButton from '@/components/ui/Button';
+import Card from '@/components/ui/Card';
+import GameInfo from '@/components/ui/GameInfo';
+import Header from '@/components/ui/Header';
+import Screen from '@/components/ui/Screen';
+import Toast, { type ToastVariant } from '@/components/ui/Toast';
+import WalletChip from '@/components/ui/WalletChip';
+import { errorText, joinGame, leaveGame, type JoinStep } from '@/features/game/actions';
+import { useGame } from '@/features/game/store';
+import { cancelReminder, PENDING, remindMe, remindWhenScheduled } from '@/features/reminders/reminders';
+import { copy, t } from '@/lib/copy';
+import { ago, atHandle, clock, dayAndTime, sol } from '@/lib/format';
+import { useServerNow } from '@/lib/time';
+import { useSettings } from '@/store/settings';
+import { colors, fonts, radius } from '@/theme';
+import type { GameSummary } from '@/types/protocol';
+
+interface Notice {
+  text: string;
+  variant: ToastVariant;
+}
+
+export default function HomeScreen() {
+  const loading = useGame((s) => s.loading);
+  const offline = useGame((s) => s.offline);
+  const game = useGame((s) => s.game);
+  const me = useGame((s) => s.me);
+  const wallet = useSettings((s) => s.wallet);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  const joined = me?.status === 'in';
+  // A finished game stays in the store until the next one is scheduled.
+  const upcoming = game && (game.status === 'scheduled' || game.status === 'live') ? game : null;
+
+  return (
+    <Screen edges={['top']}>
+      <Header position="flex-start" wallet={wallet ? <WalletChip address={wallet.address} /> : undefined} />
+
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.primary} />
+        </View>
+      ) : !upcoming ? (
+        <NoGame onNotice={setNotice} offline={offline} />
+      ) : joined ? (
+        <Joined game={upcoming} onNotice={setNotice} />
+      ) : (
+        <NextGame game={upcoming} onNotice={setNotice} />
+      )}
+
+      <Toast
+        message={notice?.text ?? null}
+        variant={notice?.variant ?? 'error'}
+        onHide={() => setNotice(null)}
+      />
+    </Screen>
+  );
+}
+
+// 02 Home: a game is coming and the player is not in it yet.
+function NextGame({ game, onNotice }: { game: GameSummary; onNotice: (n: Notice) => void }) {
+  const { width } = useWindowDimensions();
+  const router = useRouter();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [step, setStep] = useState<JoinStep | null>(null);
+  const live = game.status === 'live';
+
+  const join = async () => {
+    try {
+      await joinGame(setStep);
+      setSheetOpen(false);
+    } catch (error) {
+      setSheetOpen(false);
+      onNotice({ text: errorText(error, game.entryLamports), variant: 'error' });
+    } finally {
+      setStep(null);
+    }
+  };
+
+  return (
+    <>
+      <View style={styles.gameInfoCon}>
+        <GameInfo
+          startsAt={live ? 'live now' : dayAndTime(game.startsAt)}
+          pot={Number(sol(game.potLamports))}
+          potToken="SOL"
+          playersCount={game.playersCount}
+        />
+      </View>
+
+      <View style={styles.mascotContainer}>
+        <Mascot pose="curious" size={width * 0.75} />
+      </View>
+
+      <View style={styles.bottom}>
+        {live ? (
+          <CustomButton label={copy.out.watch} variant="outline" onPress={() => router.push(`/game/${game.id}`)} />
+        ) : (
+          <>
+            <CustomButton
+              label={t(copy.home.join, { entry: sol(game.entryLamports) })}
+              color={colors.primary}
+              onPress={() => setSheetOpen(true)}
+            />
+            <Text style={styles.note}>{copy.home.leaveNote}</Text>
+          </>
+        )}
+      </View>
+
+      <ConnectWalletSheet
+        visible={sheetOpen}
+        entryLamports={game.entryLamports}
+        step={step}
+        onConnect={join}
+        onClose={() => setSheetOpen(false)}
+      />
+    </>
+  );
+}
+
+// 05 You are in: countdown, who else joined, and the way out.
+function Joined({ game, onNotice }: { game: GameSummary; onNotice: (n: Notice) => void }) {
+  const { width } = useWindowDimensions();
+  const now = useServerNow(500);
+  const feed = useGame((s) => s.feed);
+  const [leaving, setLeaving] = useState(false);
+  const entry = sol(game.entryLamports);
+  const started = game.status === 'live' || now >= game.startsAt;
+
+  const leave = async () => {
+    setLeaving(true);
+    try {
+      await leaveGame();
+      onNotice({ text: t(copy.joined.leftToast, { entry }), variant: 'success' });
+    } catch (error) {
+      onNotice({ text: errorText(error, game.entryLamports), variant: 'error' });
+    } finally {
+      setLeaving(false);
+    }
+  };
+
+  return (
+    <>
+      <View style={styles.joinedTop}>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{copy.joined.badge.toUpperCase()}</Text>
+        </View>
+        <Text style={styles.startsIn}>{copy.joined.startsIn}</Text>
+        <Text style={styles.countdown}>{clock(game.startsAt - now)}</Text>
+        <Text style={styles.potLine}>
+          {sol(game.potLamports)} SOL {copy.home.inThePot} {'•'} {t(copy.home.players, { count: game.playersCount })}
+        </Text>
+      </View>
+
+      <View style={styles.mascotContainer}>
+        <Mascot pose="happy" size={width * 0.5} />
+      </View>
+
+      <View style={styles.bottom}>
+        {feed.length > 0 ? (
+          <Card style={styles.feed}>
+            {feed.map((item) => (
+              <View key={item.handle} style={styles.feedRow}>
+                <Text style={styles.feedText} numberOfLines={1}>
+                  {t(copy.joined.joinedFeed, { handle: atHandle(item.handle) })}
+                </Text>
+                <Text style={styles.feedAgo}>{ago(item.at, now)}</Text>
+              </View>
+            ))}
+          </Card>
+        ) : null}
+
+        <Text style={styles.tip}>{copy.joined.tip}</Text>
+
+        {started ? null : (
+          <CustomButton
+            label={t(copy.joined.leave, { entry })}
+            variant="outline"
+            textColor={colors.textSecondary}
+            loading={leaving}
+            onPress={leave}
+          />
+        )}
+      </View>
+    </>
+  );
+}
+
+// 03 Home, no game.
+function NoGame({ onNotice, offline }: { onNotice: (n: Notice) => void; offline: boolean }) {
+  const { width } = useWindowDimensions();
+  const reminderOn = useSettings((s) => s.reminderGameId === PENDING);
+  const nextGameAt = useGame((s) => s.nextGameAt);
+
+  const toggle = async () => {
+    if (reminderOn) {
+      await cancelReminder();
+      return;
+    }
+    const allowed = await remindWhenScheduled();
+    if (!allowed) onNotice({ text: 'Allow notifications for fuzzy.fun in the phone settings.', variant: 'warning' });
+  };
+
+  return (
+    <>
+      <View style={styles.center}>
+        <Mascot pose="sleepy" size={width * 0.65} />
+        <Text style={styles.emptyTitle}>{copy.homeEmpty.title}</Text>
+        <Text style={styles.emptyBody}>{offline ? copy.errors.offline : copy.homeEmpty.body}</Text>
+        {nextGameAt ? (
+          <Text style={styles.nextAt}>
+            {copy.home.nextGame} {'•'} {dayAndTime(nextGameAt)}
+          </Text>
+        ) : null}
+      </View>
+
+      <View style={styles.bottom}>
+        <CustomButton
+          label={reminderOn ? copy.homeEmpty.reminderOn : copy.homeEmpty.remind}
+          variant="outline"
+          textColor={reminderOn ? colors.primary : colors.text}
+          onPress={toggle}
+        />
+      </View>
+    </>
+  );
+}
+
+// Used by the results screen as well.
+export async function toggleGameReminder(game: GameSummary): Promise<boolean> {
+  if (useSettings.getState().reminderGameId === game.id) {
+    await cancelReminder();
+    return true;
+  }
+  return remindMe(game);
+}
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  gameInfoCon: {
+    marginTop: 15,
+  },
+  mascotContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottom: {
+    paddingBottom: 12,
+    gap: 12,
+  },
+  note: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+
+  joinedTop: {
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  badge: {
+    paddingVertical: 5,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  badgeText: {
+    color: colors.primary,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 12,
+    letterSpacing: 0.5,
+    includeFontPadding: false,
+  },
+  startsIn: {
+    color: colors.textSecondary,
+    fontFamily: fonts.body,
+    fontSize: 15,
+    marginTop: 14,
+  },
+  countdown: {
+    color: colors.text,
+    fontFamily: fonts.heading,
+    fontSize: 56,
+    includeFontPadding: false,
+    fontVariant: ['tabular-nums'],
+  },
+  potLine: {
+    color: colors.gold,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 15,
+  },
+  feed: {
+    paddingVertical: 8,
+    gap: 2,
+  },
+  feedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 5,
+    gap: 10,
+  },
+  feedText: {
+    flex: 1,
+    color: colors.text,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 15,
+  },
+  feedAgo: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 13,
+  },
+  tip: {
+    color: colors.textSecondary,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    paddingHorizontal: 10,
+  },
+
+  emptyTitle: {
+    color: colors.text,
+    fontFamily: fonts.heading,
+    fontSize: 26,
+    marginTop: 4,
+  },
+  emptyBody: {
+    color: colors.textSecondary,
+    fontFamily: fonts.body,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: 'center',
+    paddingHorizontal: 12,
+    marginTop: 10,
+  },
+  nextAt: {
+    color: colors.gold,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 14,
+    marginTop: 14,
+  },
+});

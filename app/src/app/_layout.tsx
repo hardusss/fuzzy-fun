@@ -1,3 +1,4 @@
+import '@/lib/polyfills';
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -11,6 +12,9 @@ import {
 } from '@expo-google-fonts/inter';
 import { colors } from '@/theme';
 import { SessionProvider, useSession } from '@/features/auth/session';
+import { useGame } from '@/features/game/store';
+import { useGameSync } from '@/features/game/useGameSync';
+import { registerForPush, watchPushToken } from '@/features/push/push';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -61,9 +65,24 @@ function RootNavigator() {
         </Stack.Protected>
 
         <Stack.Protected guard={signedIn}>
-          <Stack.Screen name="(tabs)/home" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="game/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
         </Stack.Protected>
       </Stack>
+      {signedIn ? <GameSync key={session.user.id} /> : null}
     </>
   );
+}
+
+// Keeps the game store in step with the server for as long as someone is signed in.
+// Keyed by user, so signing in as someone else starts from a clean store.
+function GameSync() {
+  useGameSync();
+  useEffect(() => () => useGame.getState().reset(), []);
+  // Register this device for push notifications under the signed-in user.
+  useEffect(() => {
+    registerForPush();
+    return watchPushToken();
+  }, []);
+  return null;
 }

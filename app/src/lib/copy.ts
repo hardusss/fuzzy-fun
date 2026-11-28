@@ -25,8 +25,7 @@ export const copy = {
     nextGame: "Next game",
     inThePot: "in the pot",
     players: "{count} players",
-    entry: "Entry",
-    join: "Join the game",
+    join: "Join for {entry} SOL",
     leaveNote: "Leave any time before the start",
   },
   homeEmpty: {
@@ -98,6 +97,8 @@ export const copy = {
     remind: "Remind me",
     home: "Back to home",
     noWinners: "Nobody made it to the end. Everyone gets their entry back.",
+    claim: "Get {entry} SOL back",
+    claimed: "Your entry is back in your wallet",
   },
   top: {
     title: "Top players",
@@ -136,7 +137,18 @@ export const copy = {
     signInFailed: "Sign-in with X did not finish. Try again or play as guest.",
     generic: "Something went wrong on our side. Try again in a moment.",
   },
+  // Sent by the server (server/src/push/notifier.ts); listed here for reference.
   notifications: {
+    newTitle: "New game is open",
+    newBody: "Entry {entry} SOL. Starts in {minutes} min.",
+    nowTitle: "Starts in 1 minute",
+    nowBody: "Open fuzzy.fun now. The pot is {pot} SOL.",
+    joinedTitle: "{pot} SOL in the pot · {count} players",
+    joinedOne: "@{handle} joined",
+    joinedMany: "@{handle} and {more} more joined",
+    refundTitle: "Nobody won this one",
+    refundSent: "Your {entry} SOL is back in your wallet.",
+    refundClaim: "Open fuzzy.fun to take your {entry} SOL back.",
     soonTitle: "Game starts in 5 minutes",
     soonBody: "The pot is {pot} SOL. {count} players are in.",
     wonTitle: "You won {amount} SOL",

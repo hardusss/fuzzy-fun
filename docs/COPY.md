@@ -39,8 +39,7 @@ The same strings live in `app/src/lib/copy.ts`; change them there when the wordi
 | `home.nextGame` | Next game |
 | `home.inThePot` | in the pot |
 | `home.players` | {count} players |
-| `home.entry` | Entry |
-| `home.join` | Join the game |
+| `home.join` | Join for {entry} SOL |
 | `home.leaveNote` | Leave any time before the start |
 
 ## 03 Home, no game
@@ -139,6 +138,8 @@ The same strings live in `app/src/lib/copy.ts`; change them there when the wordi
 | `results.remind` | Remind me |
 | `results.home` | Back to home |
 | `results.noWinners` | Nobody made it to the end. Everyone gets their entry back. |
+| `results.claim` | Get {entry} SOL back |
+| `results.claimed` | Your entry is back in your wallet |
 
 ## 13 Top players
 
@@ -190,6 +191,16 @@ The same strings live in `app/src/lib/copy.ts`; change them there when the wordi
 
 | Key | Text |
 | --- | --- |
+| `notifications.newTitle` | New game is open |
+| `notifications.newBody` | Entry {entry} SOL. Starts in {minutes} min. |
+| `notifications.nowTitle` | Starts in 1 minute |
+| `notifications.nowBody` | Open fuzzy.fun now. The pot is {pot} SOL. |
+| `notifications.joinedTitle` | {pot} SOL in the pot · {count} players |
+| `notifications.joinedOne` | @{handle} joined |
+| `notifications.joinedMany` | @{handle} and {more} more joined |
+| `notifications.refundTitle` | Nobody won this one |
+| `notifications.refundSent` | Your {entry} SOL is back in your wallet. |
+| `notifications.refundClaim` | Open fuzzy.fun to take your {entry} SOL back. |
 | `notifications.soonTitle` | Game starts in 5 minutes |
 | `notifications.soonBody` | The pot is {pot} SOL. {count} players are in. |
 | `notifications.wonTitle` | You won {amount} SOL |

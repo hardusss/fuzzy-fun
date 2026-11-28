@@ -60,7 +60,9 @@ Imports: `@/…` is `app/src`, `@assets/…` is `app/assets`.
 
 ## Design references
 
-- `docs/design/screens.png` - welcome, connect wallet, leaderboard
+- `docs/design/screens.png` - all 14 screens on one sheet
+- `docs/design/screens/` - each screen as its own file
+- `docs/COPY.md` - every text on every screen; the same strings are in `app/src/lib/copy.ts`
 - `docs/design/palette.png` - colors with two sample screens
 - `docs/design/poses.png` - mascot poses and their names
 

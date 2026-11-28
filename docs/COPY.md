@@ -26,7 +26,7 @@ The same strings live in `app/src/lib/copy.ts`; change them there when the wordi
 | --- | --- |
 | `welcome.title` | Live quiz. Real pot. |
 | `welcome.step1` | Join the pot with a little SOL |
-| `welcome.step2` | 10 questions, 5 seconds each. Miss one and you are out |
+| `welcome.step2` | 10 questions, 10 seconds each. Miss one and you are out |
 | `welcome.step3` | Everyone left at the end splits the pot |
 | `welcome.signIn` | Continue with X |
 | `welcome.walletNote` | No wallet needed yet. You connect one when you join a game. |
@@ -212,7 +212,7 @@ The same strings live in `app/src/lib/copy.ts`; change them there when the wordi
 
 | Key | Text |
 | --- | --- |
-| `host.intro` | Welcome to fuzzy dot fun. Ten questions, five seconds each. One wrong answer and you are out. Let's play. |
+| `host.intro` | Welcome to fuzzy dot fun. Ten questions, ten seconds each. One wrong answer and you are out. Let's play. |
 | `host.question` | Question {n}. |
 | `host.reveal` | The answer is {answer}. |
 | `host.wentOut` | {out} players are out. {left} still standing. |

@@ -15,7 +15,7 @@ export const copy = {
   welcome: {
     title: "Live quiz. Real pot.",
     step1: "Join the pot with a little SOL",
-    step2: "10 questions, 5 seconds each. Miss one and you are out",
+    step2: "10 questions, 10 seconds each. Miss one and you are out",
     step3: "Everyone left at the end splits the pot",
     signIn: "Continue with X",
     walletNote: "No wallet needed yet. You connect one when you join a game.",
@@ -157,7 +157,7 @@ export const copy = {
     wonBody: "It is already in your wallet.",
   },
   host: {
-    intro: "Welcome to fuzzy dot fun. Ten questions, five seconds each. One wrong answer and you are out. Let's play.",
+    intro: "Welcome to fuzzy dot fun. Ten questions, ten seconds each. One wrong answer and you are out. Let's play.",
     question: "Question {n}.",
     reveal: "The answer is {answer}.",
     wentOut: "{out} players are out. {left} still standing.",

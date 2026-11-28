@@ -132,7 +132,7 @@ export function loadConfig(env: Env = process.env): Config {
       autoScheduleMinutes: auto === null ? null : num(env, 'AUTO_SCHEDULE_MINUTES', 0, 0.1),
       autoEntryLamports: solToLamports(num(env, 'AUTO_ENTRY_SOL', 0.05, 0.000001)),
       totalQuestions: Math.floor(num(env, 'TOTAL_QUESTIONS', 10, 1)),
-      secondsPerQuestion: Math.floor(num(env, 'SECONDS_PER_QUESTION', 5, 1)),
+      secondsPerQuestion: Math.floor(num(env, 'SECONDS_PER_QUESTION', 10, 1)),
     },
   };
 }

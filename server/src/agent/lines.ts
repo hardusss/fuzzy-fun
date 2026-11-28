@@ -23,7 +23,7 @@ export function formatSol(lamports: number): string {
 }
 
 export const hostLines = {
-  // COPY: "Welcome to fuzzy dot fun. Ten questions, five seconds each. One wrong answer and
+  // COPY: "Welcome to fuzzy dot fun. Ten questions, ten seconds each. One wrong answer and
   // you are out. Let's play." - with the numbers of this game.
   intro(total: number, seconds: number): string {
     return (

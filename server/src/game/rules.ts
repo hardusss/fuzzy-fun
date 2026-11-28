@@ -76,16 +76,29 @@ export function computePayout(potLamports: number, winnersCount: number): Payout
 }
 
 export type Ending =
-  | { kind: 'refund' } // nobody left: every entry goes back
+  | { kind: 'refund' } // nobody got further than anybody else: every entry goes back
   | { kind: 'settle'; winners: string[]; payout: Payout };
 
-export function decideEnding(survivors: readonly string[], potLamports: number): Ending {
-  if (survivors.length === 0) return { kind: 'refund' };
-  return {
-    kind: 'settle',
-    winners: [...survivors],
-    payout: computePayout(potLamports, survivors.length),
-  };
+// Who takes the pot.
+//   - Players still standing at the end split it.
+//   - If nobody is standing, the ones who lasted longest (went out on the latest
+//     question) split it: getting further than the others is a win.
+//   - If everyone went out on the same question (or there was one player and they went
+//     out), nobody outlasted anybody and every entry goes back.
+// `fallen` are the players who went out, with the question they went out on.
+export function decideEnding(
+  survivors: readonly string[],
+  potLamports: number,
+  fallen: readonly { userId: string; outQuestion: number }[] = [],
+): Ending {
+  let winners = [...survivors];
+  if (winners.length === 0 && fallen.length > 0) {
+    const furthest = Math.max(...fallen.map((p) => p.outQuestion));
+    const lastOut = fallen.filter((p) => p.outQuestion === furthest);
+    if (lastOut.length < fallen.length) winners = lastOut.map((p) => p.userId);
+  }
+  if (winners.length === 0) return { kind: 'refund' };
+  return { kind: 'settle', winners, payout: computePayout(potLamports, winners.length) };
 }
 
 // How far a player got: winners rank above everyone, others by the question they went out on.

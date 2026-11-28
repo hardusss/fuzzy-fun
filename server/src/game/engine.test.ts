@@ -294,6 +294,31 @@ describe('a full game', () => {
     expect(s.chain.settled[0]?.wallets.sort()).toEqual([WALLETS.a, WALLETS.b].sort());
   });
 
+  test('nobody left, but one lasted longer: that player takes the pot', async () => {
+    const s = setup();
+    const id = await createGame(s);
+    await s.join('a', id);
+    await s.join('b', id);
+    // Question 1: a is right, b is wrong. Question 2: a is wrong too.
+    const c1 = await s.question(id, 1);
+    await s.answer('a', id, 1, c1);
+    await s.answer('b', id, 1, (c1 + 1) % 4);
+    const c2 = await s.question(id, 2);
+    await s.answer('a', id, 2, (c2 + 1) % 4);
+    await s.until(() => s.broadcaster.of(id, 'finished').length === 1);
+
+    expect(s.broadcaster.of(id, 'finished')[0]).toMatchObject({
+      winnersCount: 1, payoutLamports: 90_000_000, refunded: false, claimRefund: false,
+      winners: [{ userId: 'a', handle: 'user_a' }],
+    });
+    expect(s.chain.settled[0]?.wallets).toEqual([WALLETS.a]);
+    expect(s.chain.refunded).toEqual([]);
+    const resA = await s.call<GameResultResponse>('GET', `/games/${id}/result`, 'a');
+    expect(resA.body.me).toMatchObject({ status: 'winner', outQuestion: 2, wonLamports: 90_000_000 });
+    const resB = await s.call<GameResultResponse>('GET', `/games/${id}/result`, 'b');
+    expect(resB.body.me).toMatchObject({ status: 'out', outQuestion: 1, wonLamports: 0 });
+  });
+
   test('nobody left: the game stops early and everyone is refunded', async () => {
     const s = setup();
     const id = await createGame(s);

@@ -544,7 +544,10 @@ export class Engine {
     const { store, clock, chain } = this;
     const g = t.game;
     const everyone = [...live.players.values()];
-    const ending = decideEnding(survivors, g.potLamports);
+    const fallen = everyone
+      .filter((p) => p.status === 'out' && p.outQuestion !== null)
+      .map((p) => ({ userId: p.userId, outQuestion: p.outQuestion as number }));
+    const ending = decideEnding(survivors, g.potLamports, fallen);
     // Leave the last reveal on screen while the money moves.
     const showUntil = clock.now() + this.tuning.revealMs;
 

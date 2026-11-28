@@ -74,6 +74,29 @@ describe('decideEnding', () => {
   test('nobody left means refund', () => {
     expect(decideEnding([], 300)).toEqual({ kind: 'refund' });
   });
+  test('nobody standing: whoever lasted longest takes the pot', () => {
+    const fallen = [
+      { userId: 'a', outQuestion: 7 },
+      { userId: 'b', outQuestion: 4 },
+    ];
+    expect(decideEnding([], 200, fallen)).toEqual({ kind: 'settle', winners: ['a'], payout: computePayout(200, 1) });
+  });
+  test('several went out together on the latest question: they split it', () => {
+    const fallen = [
+      { userId: 'a', outQuestion: 5 },
+      { userId: 'b', outQuestion: 2 },
+      { userId: 'c', outQuestion: 5 },
+    ];
+    expect(decideEnding([], 300, fallen)).toEqual({ kind: 'settle', winners: ['a', 'c'], payout: computePayout(300, 2) });
+  });
+  test('everyone went out on the same question: nobody outlasted anybody, refund', () => {
+    expect(decideEnding([], 200, [{ userId: 'a', outQuestion: 3 }, { userId: 'b', outQuestion: 3 }])).toEqual({ kind: 'refund' });
+    expect(decideEnding([], 100, [{ userId: 'a', outQuestion: 6 }])).toEqual({ kind: 'refund' });
+  });
+  test('players still standing beat everyone who fell', () => {
+    const ending = decideEnding(['b'], 200, [{ userId: 'a', outQuestion: 9 }]);
+    expect(ending).toMatchObject({ kind: 'settle', winners: ['b'] });
+  });
 
   test('survivors are the winners', () => {
     expect(decideEnding(['a', 'b'], 200)).toEqual({

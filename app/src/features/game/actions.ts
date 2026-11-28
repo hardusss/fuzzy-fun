@@ -1,5 +1,6 @@
 import { useGame } from '@/features/game/store';
-import { getBalanceLamports, WalletError, withWallet } from '@/features/wallet/mwa';
+import { connectWallet, getBalanceLamports, WalletError, withWallet } from '@/features/wallet/mwa';
+import { useSettings } from '@/store/settings';
 import { api, ApiError } from '@/lib/api';
 import { copy, t } from '@/lib/copy';
 import { sol } from '@/lib/format';
@@ -52,21 +53,54 @@ async function confirmJoin(gameId: string, wallet: string, signature: string) {
   }
 }
 
-// Connect (if needed), pay the entry, tell the server. One trip to the wallet app.
+// The entry transaction for this wallet, fetched while OUR app is on screen.
+async function entryTransaction(game: { id: string; entryLamports: number }, wallet: string): Promise<string> {
+  const balance = await getBalanceLamports(wallet).catch(() => null);
+  if (balance !== null && balance < game.entryLamports + FEE_RESERVE_LAMPORTS) {
+    throw new ApiError('not_enough_sol', 'Not enough SOL');
+  }
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return (await api.joinTx({ gameId: game.id, wallet })).transaction;
+    } catch (error) {
+      // Right after coming back from the wallet the network can need a moment.
+      const retry = error instanceof ApiError && error.code === 'offline' && attempt < 3;
+      if (!retry) throw error;
+      await wait(800);
+    }
+  }
+}
+
+// Connect (if needed), pay the entry, tell the server.
+//
+// Nothing here talks to the network while the wallet app is in front. With most wallets
+// our app is in the background at that moment and its requests stall or fail, which
+// leaves the wallet sitting on an empty screen. So: learn the address, come back, build
+// the transaction, and only then open the wallet again to sign it.
 export async function joinGame(onStep: (step: JoinStep) => void): Promise<void> {
   const game = useGame.getState().game;
   if (!game) throw new ApiError('not_found', 'No game');
 
   try {
     onStep('wallet');
-    const { address, signature } = await withWallet(async (session) => {
-      const balance = await getBalanceLamports(session.address).catch(() => null);
-      if (balance !== null && balance < game.entryLamports + FEE_RESERVE_LAMPORTS) {
-        throw new ApiError('not_enough_sol', 'Not enough SOL');
-      }
-      const { transaction } = await api.joinTx({ gameId: game.id, wallet: session.address });
-      return { address: session.address, signature: await session.signAndSend(transaction) };
-    });
+    let address = useSettings.getState().wallet?.address ?? (await connectWallet());
+
+    let signature: string | null = null;
+    // A second round only if the wallet turns out to hold a different account than the
+    // one the transaction was built for.
+    for (let round = 1; signature === null; round++) {
+      const transaction = await entryTransaction(game, address);
+      const expected = address;
+      const signed = await withWallet(
+        async (session): Promise<{ signature: string; other: null } | { signature: null; other: string }> =>
+          session.address === expected
+            ? { signature: await session.signAndSend(transaction), other: null }
+            : { signature: null, other: session.address },
+      );
+      if (signed.signature !== null) signature = signed.signature;
+      else if (round >= 2) throw new WalletError('unknown', 'The wallet keeps switching accounts');
+      else address = signed.other;
+    }
 
     onStep('joining');
     const result = await confirmJoin(game.id, address, signature);

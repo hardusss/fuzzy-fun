@@ -20,15 +20,23 @@ export function errorText(error: unknown, entryLamports = 0): string {
     if (error.kind === 'no_wallet_app') return copy.errors.noWalletApp;
     if (error.kind === 'rejected') return copy.errors.walletRejected;
     if (error.kind === 'not_sent') return copy.errors.txFailed;
-    return copy.errors.generic;
+    return withDetail(copy.errors.generic, `wallet: ${error.message}`);
   }
   if (error instanceof ApiError) {
     if (error.code === 'offline') return copy.errors.offline;
     if (error.code === 'game_started') return copy.errors.gameStarted;
     if (error.code === 'not_enough_sol') return t(copy.errors.notEnoughSol, { entry: sol(entryLamports) });
     if (error.code === 'tx_failed') return copy.errors.txFailed;
+    return withDetail(copy.errors.generic, `${error.code}: ${error.message}`);
   }
-  return copy.errors.generic;
+  return withDetail(copy.errors.generic, error instanceof Error ? error.message : String(error));
+}
+
+// The generic message says nothing about the cause. Until the app is past testing, the
+// technical reason rides along in brackets so a screenshot is enough to find the bug.
+function withDetail(text: string, detail: string): string {
+  const short = detail.replace(/\s+/g, ' ').trim().slice(0, 110);
+  return short ? `${text} [${short}]` : text;
 }
 
 async function confirmJoin(gameId: string, wallet: string, signature: string) {
@@ -48,19 +56,28 @@ export async function joinGame(onStep: (step: JoinStep) => void): Promise<void> 
   const game = useGame.getState().game;
   if (!game) throw new ApiError('not_found', 'No game');
 
-  onStep('wallet');
-  const { address, signature } = await withWallet(async (session) => {
-    const balance = await getBalanceLamports(session.address).catch(() => null);
-    if (balance !== null && balance < game.entryLamports + FEE_RESERVE_LAMPORTS) {
-      throw new ApiError('not_enough_sol', 'Not enough SOL');
-    }
-    const { transaction } = await api.joinTx({ gameId: game.id, wallet: session.address });
-    return { address: session.address, signature: await session.signAndSend(transaction) };
-  });
+  try {
+    onStep('wallet');
+    const { address, signature } = await withWallet(async (session) => {
+      const balance = await getBalanceLamports(session.address).catch(() => null);
+      if (balance !== null && balance < game.entryLamports + FEE_RESERVE_LAMPORTS) {
+        throw new ApiError('not_enough_sol', 'Not enough SOL');
+      }
+      const { transaction } = await api.joinTx({ gameId: game.id, wallet: session.address });
+      return { address: session.address, signature: await session.signAndSend(transaction) };
+    });
 
-  onStep('joining');
-  const result = await confirmJoin(game.id, address, signature);
-  useGame.getState().applySnapshot(result);
+    onStep('joining');
+    const result = await confirmJoin(game.id, address, signature);
+    useGame.getState().applySnapshot(result);
+  } catch (error) {
+    // The server already has this player (an earlier try got through): show that.
+    if (error instanceof ApiError && error.code === 'already_joined') {
+      await useGame.getState().refresh();
+      if (useGame.getState().me?.status === 'in') return;
+    }
+    throw error;
+  }
 }
 
 // A cancelled game whose entries the players collect themselves (finished.claimRefund).

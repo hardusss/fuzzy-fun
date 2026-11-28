@@ -87,6 +87,8 @@ export async function signInAsGuest(): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
-  const { error } = await supabase.auth.signOut();
+  // 'local': this phone only. The default would also end the same account's sessions
+  // on every other device, mid-game included.
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) throw error;
 }

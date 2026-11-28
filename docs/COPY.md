@@ -140,6 +140,7 @@ The same strings live in `app/src/lib/copy.ts`; change them there when the wordi
 | `results.noWinners` | Nobody made it to the end. Everyone gets their entry back. |
 | `results.claim` | Get {entry} SOL back |
 | `results.claimed` | Your entry is back in your wallet |
+| `results.unclaimed` | You have {entry} SOL to take back from a cancelled game. |
 
 ## 13 Top players
 
@@ -184,6 +185,7 @@ The same strings live in `app/src/lib/copy.ts`; change them there when the wordi
 | `errors.gameStarted` | This game has already started. Join the next one. |
 | `errors.txFailed` | The transaction did not go through. Your SOL is still in your wallet. Try again. |
 | `errors.offline` | No connection. Check the internet and try again. |
+| `errors.sessionEnded` | Your session ended. Sign in again to continue. |
 | `errors.signInFailed` | Sign-in with X did not finish. Try again or play as guest. |
 | `errors.generic` | Something went wrong on our side. Try again in a moment. |
 

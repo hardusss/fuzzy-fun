@@ -99,6 +99,7 @@ export const copy = {
     noWinners: "Nobody made it to the end. Everyone gets their entry back.",
     claim: "Get {entry} SOL back",
     claimed: "Your entry is back in your wallet",
+    unclaimed: "You have {entry} SOL to take back from a cancelled game.",
   },
   top: {
     title: "Top players",
@@ -134,6 +135,7 @@ export const copy = {
     gameStarted: "This game has already started. Join the next one.",
     txFailed: "The transaction did not go through. Your SOL is still in your wallet. Try again.",
     offline: "No connection. Check the internet and try again.",
+    sessionEnded: "Your session ended. Sign in again to continue.",
     signInFailed: "Sign-in with X did not finish. Try again or play as guest.",
     generic: "Something went wrong on our side. Try again in a moment.",
   },

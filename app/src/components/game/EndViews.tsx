@@ -166,6 +166,7 @@ interface ResultsViewProps {
 
 export function ResultsView({ finished, myUserId, reminderOn, onRemind, onHome, claim }: ResultsViewProps) {
     const now = useServerNow(30_000);
+    const { width, height } = useWindowDimensions();
     const pot = sol(finished.potLamports);
     const more = finished.winnersCount - finished.winners.length;
     const nobody = finished.refunded || finished.winnersCount === 0;
@@ -190,15 +191,20 @@ export function ResultsView({ finished, myUserId, reminderOn, onRemind, onHome, 
                 </View>
             )}
 
-            <View style={styles.nextRow}>
-                <Mascot pose={nobody ? "curious" : "cheer"} size={96} />
-                {finished.nextGameAt ? (
+            {finished.nextGameAt ? (
+                <View style={styles.nextRow}>
+                    <Mascot pose={nobody ? "curious" : "cheer"} size={96} />
                     <Card style={styles.nextCard}>
                         <Text style={styles.cardLabel}>{copy.results.nextGame}</Text>
                         <Text style={styles.nextTime}>{dayAndTime(finished.nextGameAt, now)}</Text>
                     </Card>
-                ) : null}
-            </View>
+                </View>
+            ) : (
+                // No next game to announce: the mascot takes the middle of the screen.
+                <View style={styles.loneMascot}>
+                    <Mascot pose={nobody ? "curious" : "cheer"} size={Math.min(width * 0.5, height * 0.26)} />
+                </View>
+            )}
 
             <View style={styles.actions}>
                 {claim ? (
@@ -284,5 +290,6 @@ const styles = StyleSheet.create({
     more: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 14, textAlign: "center", marginTop: 4 },
     nextRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 20 },
     nextCard: { flex: 1 },
+    loneMascot: { alignItems: "center", marginTop: 28 },
     nextTime: { color: colors.text, fontFamily: fonts.heading, fontSize: 20, marginTop: 2 },
 });

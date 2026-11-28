@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import ConnectWalletSheet from '@/components/game/ConnectWalletSheet';
@@ -11,7 +11,8 @@ import Header from '@/components/ui/Header';
 import Screen from '@/components/ui/Screen';
 import Toast, { type ToastVariant } from '@/components/ui/Toast';
 import WalletChip from '@/components/ui/WalletChip';
-import { errorText, joinGame, leaveGame, type JoinStep } from '@/features/game/actions';
+import { claimRefund, errorText, joinGame, leaveGame, type JoinStep } from '@/features/game/actions';
+import { api } from '@/lib/api';
 import { useGame } from '@/features/game/store';
 import { cancelReminder, PENDING, remindMe, remindWhenScheduled } from '@/features/reminders/reminders';
 import { copy, t } from '@/lib/copy';
@@ -19,7 +20,7 @@ import { ago, atHandle, clock, dayAndTime, sol } from '@/lib/format';
 import { useServerNow } from '@/lib/time';
 import { useSettings } from '@/store/settings';
 import { colors, fonts, radius } from '@/theme';
-import type { GameSummary } from '@/types/protocol';
+import type { GameSummary, RefundsResponse } from '@/types/protocol';
 
 interface Notice {
   text: string;
@@ -41,6 +42,7 @@ export default function HomeScreen() {
   return (
     <Screen edges={['top']}>
       <Header position="flex-start" wallet={wallet ? <WalletChip address={wallet.address} /> : undefined} />
+      <UnclaimedRefunds gameKey={`${game?.id}:${game?.status}`} onNotice={setNotice} />
 
       {loading ? (
         <View style={styles.center}>
@@ -60,6 +62,52 @@ export default function HomeScreen() {
         onHide={() => setNotice(null)}
       />
     </Screen>
+  );
+}
+
+// An entry from a cancelled game that was never collected (the app was closed, the
+// session ended...). Shown until it is taken back, so the money is never out of reach.
+function UnclaimedRefunds({ gameKey, onNotice }: { gameKey: string; onNotice: (n: Notice) => void }) {
+  const [refunds, setRefunds] = useState<RefundsResponse['refunds']>([]);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    api
+      .refunds()
+      .then((response) => setRefunds(response.refunds))
+      .catch(() => {});
+  }, []);
+
+  // On open, and again whenever the current game changes or ends.
+  useEffect(load, [load, gameKey]);
+
+  const first = refunds[0];
+  if (!first) return null;
+
+  const claim = async () => {
+    setBusy(true);
+    try {
+      await claimRefund(first.gameId);
+      setRefunds((list) => list.filter((r) => r.gameId !== first.gameId));
+      onNotice({ text: copy.results.claimed, variant: 'success' });
+    } catch (error) {
+      onNotice({ text: errorText(error), variant: 'error' });
+    } finally {
+      setBusy(false);
+      load();
+    }
+  };
+
+  return (
+    <Card style={styles.refund}>
+      <Text style={styles.refundText}>{t(copy.results.unclaimed, { entry: sol(first.entryLamports) })}</Text>
+      <CustomButton
+        label={t(copy.results.claim, { entry: sol(first.entryLamports) })}
+        color={colors.primary}
+        loading={busy}
+        onPress={claim}
+      />
+    </Card>
   );
 }
 
@@ -260,6 +308,17 @@ const styles = StyleSheet.create({
   bottom: {
     paddingBottom: 12,
     gap: 12,
+  },
+  refund: {
+    marginTop: 12,
+    gap: 12,
+    borderColor: colors.gold,
+  },
+  refundText: {
+    color: colors.text,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 15,
+    lineHeight: 21,
   },
   note: {
     color: colors.textMuted,

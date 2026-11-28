@@ -209,6 +209,13 @@ export interface RefundTxResponse {
   transaction: string;
 }
 
+// GET /refunds - entries the caller can still take back from finished games (games whose
+// `claimRefund` was true and whose entry is still in the vault). Each one is collected
+// with POST /tx/refund. Empty when there is nothing to collect.
+export interface RefundsResponse {
+  refunds: { gameId: string; entryLamports: number }[];
+}
+
 // POST /push/token - register this device for notifications (call again whenever the
 // token changes). POST /push/token/remove - stop notifying this device.
 export interface PushTokenRequest {

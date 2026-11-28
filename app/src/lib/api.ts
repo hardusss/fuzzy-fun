@@ -20,6 +20,7 @@ import type {
   PushTokenResponse,
   RefundTxRequest,
   RefundTxResponse,
+  RefundsResponse,
   TimeResponse,
 } from '@/types/protocol';
 
@@ -44,14 +45,39 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, auth = true): Promise<T> {
+  if (!auth) return send<T>(method, path, body, null);
+
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new ApiError('unauthorized', 'Not signed in', 401);
+
+  try {
+    return await send<T>(method, path, body, token);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== 'unauthorized') throw error;
+  }
+
+  // The server did not accept the token. Get a fresh one and try once more.
+  const refreshed = await supabase.auth.refreshSession().catch(() => null);
+  const fresh = refreshed?.data.session?.access_token;
+  if (fresh) {
+    try {
+      return await send<T>(method, path, body, fresh);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.code !== 'unauthorized') throw error;
+    }
+  }
+
+  // Nothing to refresh with: this session is over (signed out elsewhere, or revoked).
+  // Drop it on this phone, which sends the user to the welcome screen to sign in again.
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+  throw new ApiError('unauthorized', 'Session ended', 401);
+}
+
+async function send<T>(method: 'GET' | 'POST', path: string, body: unknown, token: string | null): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (auth) {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (!token) throw new ApiError('unauthorized', 'Not signed in', 401);
-    headers.Authorization = `Bearer ${token}`;
-  }
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -84,6 +110,7 @@ export const api = {
   joinConfirm: (body: JoinConfirmRequest) => request<JoinConfirmResponse>('POST', '/tx/join/confirm', body),
   leave: (body: LeaveRequest) => request<LeaveResponse>('POST', '/tx/leave', body),
   leaveConfirm: (body: LeaveConfirmRequest) => request<LeaveConfirmResponse>('POST', '/tx/leave/confirm', body),
+  refunds: () => request<RefundsResponse>('GET', '/refunds'),
   refundTx: (body: RefundTxRequest) => request<RefundTxResponse>('POST', '/tx/refund', body),
   pushToken: (body: PushTokenRequest) => request<PushTokenResponse>('POST', '/push/token', body),
   pushTokenRemove: (body: PushTokenRequest) => request<PushTokenResponse>('POST', '/push/token/remove', body),

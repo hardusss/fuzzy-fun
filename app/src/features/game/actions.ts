@@ -24,6 +24,7 @@ export function errorText(error: unknown, entryLamports = 0): string {
   }
   if (error instanceof ApiError) {
     if (error.code === 'offline') return copy.errors.offline;
+    if (error.code === 'unauthorized') return copy.errors.sessionEnded;
     if (error.code === 'game_started') return copy.errors.gameStarted;
     if (error.code === 'not_enough_sol') return t(copy.errors.notEnoughSol, { entry: sol(entryLamports) });
     if (error.code === 'tx_failed') return copy.errors.txFailed;

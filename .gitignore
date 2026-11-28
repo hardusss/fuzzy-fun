@@ -12,3 +12,7 @@ test-ledger/
 # keys never go to git
 *-keypair.json
 id.json
+
+# Firebase service account keys
+*service-account*.json
+*firebase-adminsdk*.json

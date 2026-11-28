@@ -62,6 +62,9 @@ class FakeChain implements ChainAdapter {
     this.settled.push({ gameId: game.id, pot: game.potLamports, wallets });
     return 'settle-sig';
   }
+  async canRefund() {
+    return false;
+  }
   async buildRefundTx(): Promise<string> {
     throw new Error('not used');
   }

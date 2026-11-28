@@ -309,12 +309,16 @@ export class ProgramAdapter implements ChainAdapter {
     });
   }
 
+  // The ticket is closed by `refund`, so it exists exactly as long as the entry is owed.
+  async canRefund(game: Game, wallet: string): Promise<boolean> {
+    const ticket = this.program.ticket(this.gameAddress(game), new PublicKey(wallet));
+    return (await this.connection.getAccountInfo(ticket, 'confirmed')) !== null;
+  }
+
   async buildRefundTx(game: Game, wallet: string): Promise<string> {
     const player = new PublicKey(wallet);
     const address = this.gameAddress(game);
-    // No ticket means the entry already went back (or was never paid).
-    const ticket = await this.connection.getAccountInfo(this.program.ticket(address, player), 'confirmed');
-    if (!ticket) throw new NoRefundError('this wallet holds no ticket for this game');
+    if (!(await this.canRefund(game, wallet))) throw new NoRefundError('this wallet holds no ticket for this game');
     return this.unsigned(player, [this.program.refund(address, player)]);
   }
 

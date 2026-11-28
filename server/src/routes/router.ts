@@ -12,6 +12,7 @@ import { log } from '../lib/log';
 import type {
   PushTokenResponse,
   RefundTxResponse,
+  RefundsResponse,
   AnswerResponse,
   ApiError,
   CurrentGameResponse,
@@ -365,6 +366,24 @@ export function createRouter(deps: RouterDeps): (req: Request) => Promise<Respon
     return { ok: true };
   }
 
+  // Entries the caller can still collect. Looks at their latest games only: a refund
+  // older than that has long been claimed or can be claimed from the chain directly.
+  async function refunds(req: Request): Promise<RefundsResponse> {
+    const userId = await user(req);
+    if (!chain.playersClaimRefunds) return { refunds: [] };
+    const out: RefundsResponse['refunds'] = [];
+    for (const entry of await store.recentEntries(userId, 8)) {
+      const game = await store.getGame(entry.gameId);
+      if (!game?.finishedEvent?.claimRefund) continue;
+      const owed = await chain.canRefund(game, entry.wallet).catch((e) => {
+        log.warn(`refunds: could not check ${entry.wallet} in game ${game.id}`, e);
+        return false;
+      });
+      if (owed) out.push({ gameId: game.id, entryLamports: game.entryLamports });
+    }
+    return { refunds: out };
+  }
+
   // A refunded game in program mode: the player takes the entry back with their own signature.
   async function refundTx(req: Request): Promise<RefundTxResponse> {
     const userId = await user(req);
@@ -485,6 +504,8 @@ export function createRouter(deps: RouterDeps): (req: Request) => Promise<Respon
         return leave(req);
       case 'POST /tx/leave/confirm':
         return leaveConfirm(req);
+      case 'GET /refunds':
+        return refunds(req);
       case 'POST /tx/refund':
         return refundTx(req);
       case 'POST /push/token':

@@ -113,6 +113,8 @@ export interface Store {
     userIds: string[],
     patch: Partial<Pick<Player, 'status' | 'outQuestion' | 'outReason'>>,
   ): Promise<void>;
+  // The user's latest entries across games (not the ones they left), newest first.
+  recentEntries(userId: string, limit: number): Promise<Player[]>;
   // Players that have not left.
   countPlayers(gameId: string): Promise<number>;
 

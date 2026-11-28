@@ -103,6 +103,12 @@ export class MemoryStore implements Store {
   async getProfiles(userIds: string[]) {
     return userIds.map((id) => this.profiles.get(id)).filter((p) => p !== undefined);
   }
+  async recentEntries(userId: string, limit: number) {
+    return this.players
+      .filter((p) => p.userId === userId && p.status !== 'left')
+      .sort((a, b) => b.joinedAt - a.joinedAt)
+      .slice(0, limit);
+  }
   pushTokenOwners = new Map<string, string>();
   async savePushToken(userId: string, token: string) {
     this.pushTokenOwners.set(token, userId);

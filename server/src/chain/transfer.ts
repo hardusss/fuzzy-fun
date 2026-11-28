@@ -145,6 +145,10 @@ export class TransferAdapter implements ChainAdapter {
     );
   }
 
+  async canRefund(): Promise<boolean> {
+    return false;
+  }
+
   async buildRefundTx(): Promise<string> {
     throw new NoRefundError('in transfer mode the server sends refunds itself');
   }

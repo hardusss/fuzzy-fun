@@ -358,6 +358,18 @@ export class SupabaseStore implements Store {
     if (error) fail('setProfileWallet', error);
   }
 
+  async recentEntries(userId: string, limit: number): Promise<Player[]> {
+    const { data, error } = await this.db
+      .from('players')
+      .select('*')
+      .eq('user_id', userId)
+      .neq('status', 'left')
+      .order('joined_at', { ascending: false })
+      .limit(limit);
+    if (error) fail('recentEntries', error);
+    return (data ?? []).map(toPlayer);
+  }
+
   async savePushToken(userId: string, token: string): Promise<void> {
     const { error } = await this.db
       .from('push_tokens')
@@ -434,28 +446,56 @@ export class SupabaseStore implements Store {
 
 // Verifies access tokens with Supabase Auth and remembers good ones for a minute,
 // so /answer does not wait on a round trip.
+// When the access token itself stops being valid (its `exp` claim), in ms. Null if unreadable.
+export function tokenExpiry(token: string): number | null {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as { exp?: unknown };
+    return typeof payload.exp === 'number' ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
 export class SupabaseAuth implements Auth {
   private cache = new Map<string, { userId: string; until: number }>();
   constructor(
     private readonly db: SupabaseClient,
-    private readonly ttlMs = 60_000,
+    // Upper bound on how long a checked token is trusted without asking again.
+    private readonly maxTtlMs = 55 * 60_000,
   ) {}
 
+  // The user behind an access token, or null when Supabase says the token is not valid.
+  // Throws when Supabase could not be asked at all: that is not the user's fault and
+  // must not be reported to them as "your session has expired".
   async userIdFromToken(token: string): Promise<string | null> {
     const now = Date.now();
     const hit = this.cache.get(token);
     if (hit && hit.until > now) return hit.userId;
-    const { data, error } = await this.db.auth.getUser(token);
-    if (error || !data.user) {
-      this.cache.delete(token);
-      return null;
+
+    let lastError: { message: string; status?: number } | null = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const { data, error } = await this.db.auth.getUser(token);
+      if (!error && data.user) {
+        if (this.cache.size > 5000) {
+          for (const [k, v] of this.cache) if (v.until <= now) this.cache.delete(k);
+          if (this.cache.size > 5000) this.cache.clear();
+        }
+        // A token that checked out stays good until it expires. Asking again every
+        // minute only adds a way for a live game to fail on a slow or limited request.
+        const until = Math.min(tokenExpiry(token) ?? now + 60_000, now + this.maxTtlMs);
+        this.cache.set(token, { userId: data.user.id, until });
+        return data.user.id;
+      }
+      lastError = error ?? { message: 'no user in the answer' };
+      const status = error?.status ?? 0;
+      // 4xx other than "too many requests": Supabase really rejects this token.
+      if (status >= 400 && status < 500 && status !== 429) {
+        this.cache.delete(token);
+        log.warn(`auth: token rejected (${status}): ${lastError.message}`);
+        return null;
+      }
     }
-    if (this.cache.size > 5000) {
-      for (const [k, v] of this.cache) if (v.until <= now) this.cache.delete(k);
-      if (this.cache.size > 5000) this.cache.clear();
-    }
-    this.cache.set(token, { userId: data.user.id, until: now + this.ttlMs });
-    return data.user.id;
+    throw new Error(`auth check failed: ${lastError?.message ?? 'unknown'} (${lastError?.status ?? 'no status'})`);
   }
 }
 

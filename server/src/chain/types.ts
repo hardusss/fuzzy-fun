@@ -50,6 +50,9 @@ export interface ChainAdapter {
   // True when players of a refunded game have to claim their entry themselves.
   readonly playersClaimRefunds: boolean;
 
+  // True while this wallet's entry for a refunded game is still waiting to be claimed.
+  canRefund(game: Game, wallet: string): Promise<boolean>;
+
   // Unsigned base64 transaction with which the player takes the entry back from a
   // cancelled game. Throws NoRefundError when there is nothing to take.
   buildRefundTx(game: Game, wallet: string): Promise<string>;

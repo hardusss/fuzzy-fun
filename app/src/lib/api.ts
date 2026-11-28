@@ -23,8 +23,11 @@ import type {
   TimeResponse,
 } from '@/types/protocol';
 
-// The Android emulator reaches the dev machine at 10.0.2.2.
-const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:8787').replace(/\/+$/, '');
+// EXPO_PUBLIC_API_URL wins when it is set. Without it a development build talks to a
+// server on the dev machine (10.0.2.2 from the Android emulator) and a release build to
+// the hosted one.
+const DEFAULT_API_URL = __DEV__ ? 'http://10.0.2.2:8787' : 'https://fuzzy-fun-server.onrender.com';
+const API_URL = (process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_URL).replace(/\/+$/, '');
 
 const TIMEOUT_MS = 12_000;
 

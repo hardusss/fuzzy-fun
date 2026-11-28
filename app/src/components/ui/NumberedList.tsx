@@ -1,13 +1,14 @@
-import { View, StyleSheet, Text, FlatList } from "react-native";
+import { View, StyleSheet, Text, StyleProp, ViewStyle } from "react-native";
 import { colors, fonts } from "@/theme";
 
-interface ListAboutAppProps {
+interface NumberedListProps {
     lines: string[];
+    style?: StyleProp<ViewStyle>;
 };
 
-export default function ListAboutApp({ lines }: ListAboutAppProps) {
+export default function NumberedList({ lines, style }: NumberedListProps) {
     return (
-        <View>
+        <View style={style}>
             {lines.map((line, index) => (
                 <View key={index} style={styles.container}>
                     <View style={styles.badge}>
@@ -27,7 +28,6 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         gap: 10,
-        maxWidth: "75%",
         marginVertical: 10,
     },
     badge: {

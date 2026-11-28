@@ -1,0 +1,91 @@
+import { supabase } from '@/lib/supabase';
+import type {
+  AnswerRequest,
+  AnswerResponse,
+  ApiErrorCode,
+  CurrentGameResponse,
+  GameResultResponse,
+  JoinConfirmRequest,
+  JoinConfirmResponse,
+  JoinTxRequest,
+  JoinTxResponse,
+  LeaderboardPeriod,
+  LeaderboardResponse,
+  LeaveConfirmRequest,
+  LeaveConfirmResponse,
+  LeaveRequest,
+  LeaveResponse,
+  MeResponse,
+  PushTokenRequest,
+  PushTokenResponse,
+  RefundTxRequest,
+  RefundTxResponse,
+  TimeResponse,
+} from '@/types/protocol';
+
+// The Android emulator reaches the dev machine at 10.0.2.2.
+const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:8787').replace(/\/+$/, '');
+
+const TIMEOUT_MS = 12_000;
+
+export class ApiError extends Error {
+  constructor(
+    // 'offline' is added here: the request never reached the server.
+    public code: ApiErrorCode | 'offline',
+    message: string,
+    public status = 0,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, auth = true): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (auth) {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new ApiError('unauthorized', 'Not signed in', 401);
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+  let response: Response;
+  try {
+    response = await fetch(API_URL + path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch {
+    throw new ApiError('offline', 'Could not reach the server');
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const json = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(json?.error ?? 'internal', json?.message ?? `HTTP ${response.status}`, response.status);
+  }
+  return json as T;
+}
+
+export const api = {
+  time: () => request<TimeResponse>('GET', '/time', undefined, false),
+  currentGame: () => request<CurrentGameResponse>('GET', '/games/current'),
+  joinTx: (body: JoinTxRequest) => request<JoinTxResponse>('POST', '/tx/join', body),
+  joinConfirm: (body: JoinConfirmRequest) => request<JoinConfirmResponse>('POST', '/tx/join/confirm', body),
+  leave: (body: LeaveRequest) => request<LeaveResponse>('POST', '/tx/leave', body),
+  leaveConfirm: (body: LeaveConfirmRequest) => request<LeaveConfirmResponse>('POST', '/tx/leave/confirm', body),
+  refundTx: (body: RefundTxRequest) => request<RefundTxResponse>('POST', '/tx/refund', body),
+  pushToken: (body: PushTokenRequest) => request<PushTokenResponse>('POST', '/push/token', body),
+  pushTokenRemove: (body: PushTokenRequest) => request<PushTokenResponse>('POST', '/push/token/remove', body),
+  answer: (body: AnswerRequest) => request<AnswerResponse>('POST', '/answer', body),
+  result: (gameId: string) => request<GameResultResponse>('GET', `/games/${gameId}/result`),
+  leaderboard: (period: LeaderboardPeriod) => request<LeaderboardResponse>('GET', `/leaderboard?period=${period}`),
+  me: () => request<MeResponse>('GET', '/me'),
+};

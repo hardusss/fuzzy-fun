@@ -18,14 +18,16 @@ interface GetReadyProps {
 }
 
 export function GetReady({ game, until }: GetReadyProps) {
-    const { width } = useWindowDimensions();
+    const { width, height } = useWindowDimensions();
     const now = useServerNow(100);
     const seconds = Math.max(0, Math.ceil((until - now) / 1000));
+    // A short screen gets a smaller mascot and number, so the hint below still fits.
+    const short = height < 720;
 
     return (
         <View style={styles.centered}>
-            <Mascot pose="pointing" size={width * 0.6} />
-            <Text style={styles.bigCount}>{seconds > 0 ? seconds : ""}</Text>
+            <Mascot pose="pointing" size={Math.min(width * 0.6, height * 0.3)} />
+            <Text style={[styles.bigCount, short && styles.bigCountShort]}>{seconds > 0 ? seconds : ""}</Text>
             <Text style={styles.title}>{copy.getReady.title}</Text>
             <Text style={styles.sub}>
                 {t(copy.getReady.sub, { total: game.totalQuestions, seconds: game.secondsPerQuestion })}
@@ -51,7 +53,7 @@ interface OutViewProps {
 }
 
 export function OutView({ me, total, question, reveal, leftApp, outlastedPercent, gameOver, onWatch, onHome }: OutViewProps) {
-    const { width } = useWindowDimensions();
+    const { width, height } = useWindowDimensions();
     const n = me.outQuestion ?? reveal.n;
     const reason = leftApp
         ? t(copy.out.leftApp, { n })
@@ -63,7 +65,7 @@ export function OutView({ me, total, question, reveal, leftApp, outlastedPercent
     return (
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
             <View style={styles.alignCenter}>
-                <Mascot pose="sad" size={width * 0.5} />
+                <Mascot pose="sad" size={Math.min(width * 0.5, height * 0.24)} />
                 <Text style={styles.title}>{copy.out.title}</Text>
                 <Text style={styles.sub}>{reason}</Text>
             </View>
@@ -103,7 +105,7 @@ interface WinnerViewProps {
 }
 
 export function WinnerView({ finished, wallet, onDone }: WinnerViewProps) {
-    const { width } = useWindowDimensions();
+    const { width, height } = useWindowDimensions();
     const amount = sol(finished.payoutLamports);
     const pot = sol(finished.potLamports);
 
@@ -119,7 +121,7 @@ export function WinnerView({ finished, wallet, onDone }: WinnerViewProps) {
     return (
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
             <View style={styles.alignCenter}>
-                <Mascot pose="win" size={width * 0.7} />
+                <Mascot pose="win" size={Math.min(width * 0.7, height * 0.32)} />
                 <Text style={styles.title}>{copy.winner.title}</Text>
                 <Text style={styles.wonAmount}>+{amount} SOL</Text>
                 <Text style={styles.sub}>{t(copy.winner.split, { winners: finished.winnersCount, pot })}</Text>
@@ -240,6 +242,7 @@ const styles = StyleSheet.create({
         includeFontPadding: false,
         fontVariant: ["tabular-nums"],
     },
+    bigCountShort: { fontSize: 84, lineHeight: 92, height: 92 },
     title: { color: colors.text, fontFamily: fonts.heading, fontSize: 30, textAlign: "center" },
     sub: { color: colors.textSecondary, fontFamily: fonts.body, fontSize: 15, textAlign: "center", marginTop: 4 },
     hint: {
@@ -247,7 +250,7 @@ const styles = StyleSheet.create({
         fontFamily: fonts.body,
         fontSize: 14,
         textAlign: "center",
-        marginTop: 40,
+        marginTop: 28,
         paddingHorizontal: 40,
     },
 

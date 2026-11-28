@@ -1,7 +1,7 @@
 import Header from "@/components/ui/Header";
 import { View, StyleSheet, Image, useWindowDimensions, Text, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Mascot from "@/components/mascot/mascot";
+import FitMascot from "@/components/mascot/FitMascot";
 import NumberedList from "@/components/ui/NumberedList";
 import { colors, fonts } from "@/theme";
 import { copy } from "@/lib/copy";
@@ -42,9 +42,9 @@ export default function WelcomeScreen() {
             />
             <SafeAreaView style={styles.content}>
                 <Header position="center" />
-                <View style={styles.mascotContainer}>
-                    <Mascot pose="cheer" size={width * 0.75} />
-                </View>
+                {/* Takes the room that is left: a short phone gets a smaller mascot and the
+                    buttons below stay on screen. */}
+                <FitMascot pose="cheer" max={width * 0.75} />
                 <Text style={styles.tagline}>{copy.welcome.title}</Text>
                 <NumberedList lines={LINES_ABOUT} style={styles.steps}/>
 
@@ -85,9 +85,6 @@ const styles = StyleSheet.create({
         flex: 1,
         padding: 15,
     },
-    mascotContainer: {
-        alignItems: 'center',
-    },
     tagline: {
         fontSize: 32,
         color: colors.text,
@@ -99,18 +96,19 @@ const styles = StyleSheet.create({
     walletNote: {
         color: colors.textSecondary,
         fontFamily: fonts.bodyMedium,
-        marginTop: 80,
+        marginTop: 14,
         textAlign: "center",
         paddingHorizontal: 15,
         includeFontPadding: false,
         fontSize: 16
     },
     button: {
-        marginTop: 40
+        marginTop: 24
     },
     guest: {
         alignSelf: "center",
-        marginTop: 20,
+        marginTop: 12,
+        marginBottom: 8,
         paddingVertical: 6,
         paddingHorizontal: 12,
     },

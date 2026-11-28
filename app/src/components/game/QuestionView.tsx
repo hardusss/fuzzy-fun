@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import * as Haptics from "expo-haptics";
 import AnswerOption, { type AnswerState } from "@/components/game/AnswerOption";
 import CountdownRing from "@/components/game/CountdownRing";
@@ -23,6 +23,9 @@ interface QuestionViewProps {
 // Screens 07 (question), 08 (locked in) and 09 (reveal) are one layout in three states.
 export default function QuestionView({ question, reveal, pick, canAnswer, onAnswer }: QuestionViewProps) {
     const now = useServerNow(reveal ? 250 : 100);
+    // Four answers have to be reachable on a short phone too: everything above them shrinks.
+    const { height } = useWindowDimensions();
+    const compact = height < 760;
     const closed = now >= question.deadline;
     const locked = pick !== undefined;
     const playersLeft = reveal ? reveal.playersLeft : question.playersLeft;
@@ -53,7 +56,8 @@ export default function QuestionView({ question, reveal, pick, canAnswer, onAnsw
     };
 
     return (
-        <View style={styles.container}>
+        // If a long question still does not fit, the screen scrolls instead of cutting it off.
+        <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false} bounces={false}>
             <View style={styles.topRow}>
                 <Text style={styles.counter}>
                     {t(copy.question.counter, { n: question.n, total: question.total }).toUpperCase()}
@@ -65,17 +69,18 @@ export default function QuestionView({ question, reveal, pick, canAnswer, onAnsw
             </View>
 
             <View style={styles.stage}>
-                <Mascot pose={reveal ? (pickedRight ? "happy" : "curious") : "thinking"} size={150} />
+                <Mascot pose={reveal ? (pickedRight ? "happy" : "curious") : "thinking"} size={compact ? 104 : 150} />
                 <CountdownRing
+                    size={compact ? 76 : 96}
                     from={question.askedAt}
                     until={question.deadline}
                     done={reveal ? (pick === undefined || pickedRight ? "correct" : "wrong") : null}
                 />
             </View>
 
-            <Text style={styles.question}>{question.text}</Text>
+            <Text style={[styles.question, compact && styles.questionCompact]}>{question.text}</Text>
 
-            <View style={styles.options}>
+            <View style={[styles.options, compact && styles.optionsCompact]}>
                 {question.options.map((option, index) => (
                     <AnswerOption
                         key={index}
@@ -113,12 +118,14 @@ export default function QuestionView({ question, reveal, pick, canAnswer, onAnsw
                     <Text style={styles.pot}>{t(copy.question.pot, { pot: sol(question.potLamports) })}</Text>
                 )}
             </View>
-        </View>
+        </ScrollView>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1 },
+    container: { flexGrow: 1 },
+    questionCompact: { fontSize: 19, lineHeight: 25, marginBottom: 10 },
+    optionsCompact: { gap: 7 },
     topRow: {
         flexDirection: "row",
         justifyContent: "space-between",
@@ -151,9 +158,10 @@ const styles = StyleSheet.create({
     },
     options: { gap: 10 },
     footer: {
-        flex: 1,
+        flexGrow: 1,
         justifyContent: "flex-end",
         gap: 10,
+        paddingTop: 12,
         paddingBottom: 8,
     },
     pot: { color: colors.gold, fontFamily: fonts.bodySemiBold, fontSize: 15, textAlign: "center" },

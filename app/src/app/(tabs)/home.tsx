@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import ConnectWalletSheet from '@/components/game/ConnectWalletSheet';
+import FitMascot from '@/components/mascot/FitMascot';
 import Mascot from '@/components/mascot/mascot';
 import CustomButton from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
@@ -68,6 +69,7 @@ function NextGame({ game, onNotice }: { game: GameSummary; onNotice: (n: Notice)
   const router = useRouter();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [step, setStep] = useState<JoinStep | null>(null);
+  const walletConnected = useSettings((s) => s.wallet !== null);
   const live = game.status === 'live';
 
   const join = async () => {
@@ -93,9 +95,7 @@ function NextGame({ game, onNotice }: { game: GameSummary; onNotice: (n: Notice)
         />
       </View>
 
-      <View style={styles.mascotContainer}>
-        <Mascot pose="curious" size={width * 0.75} />
-      </View>
+      <FitMascot pose="curious" max={width * 0.75} />
 
       <View style={styles.bottom}>
         {live ? (
@@ -103,9 +103,19 @@ function NextGame({ game, onNotice }: { game: GameSummary; onNotice: (n: Notice)
         ) : (
           <>
             <CustomButton
-              label={t(copy.home.join, { entry: sol(game.entryLamports) })}
+              label={
+                // With a wallet already connected there is nothing to explain: go straight
+                // to the signature and show the progress on the button itself.
+                sheetOpen || step === null
+                  ? t(copy.home.join, { entry: sol(game.entryLamports) })
+                  : step === 'wallet'
+                    ? copy.connect.confirmInWallet
+                    : copy.connect.joining
+              }
               color={colors.primary}
-              onPress={() => setSheetOpen(true)}
+              loading={!sheetOpen && step === 'joining'}
+              disabled={step !== null}
+              onPress={() => (walletConnected ? join() : setSheetOpen(true))}
             />
             <Text style={styles.note}>{copy.home.leaveNote}</Text>
           </>
@@ -157,9 +167,7 @@ function Joined({ game, onNotice }: { game: GameSummary; onNotice: (n: Notice) =
         </Text>
       </View>
 
-      <View style={styles.mascotContainer}>
-        <Mascot pose="happy" size={width * 0.5} />
-      </View>
+      <FitMascot pose="happy" max={width * 0.5} />
 
       <View style={styles.bottom}>
         {feed.length > 0 ? (
@@ -193,7 +201,7 @@ function Joined({ game, onNotice }: { game: GameSummary; onNotice: (n: Notice) =
 
 // 03 Home, no game.
 function NoGame({ onNotice, offline }: { onNotice: (n: Notice) => void; offline: boolean }) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const reminderOn = useSettings((s) => s.reminderGameId === PENDING);
   const nextGameAt = useGame((s) => s.nextGameAt);
 
@@ -209,7 +217,7 @@ function NoGame({ onNotice, offline }: { onNotice: (n: Notice) => void; offline:
   return (
     <>
       <View style={styles.center}>
-        <Mascot pose="sleepy" size={width * 0.65} />
+        <Mascot pose="sleepy" size={Math.min(width * 0.65, height * 0.3)} />
         <Text style={styles.emptyTitle}>{copy.homeEmpty.title}</Text>
         <Text style={styles.emptyBody}>{offline ? copy.errors.offline : copy.homeEmpty.body}</Text>
         {nextGameAt ? (
@@ -248,11 +256,6 @@ const styles = StyleSheet.create({
   },
   gameInfoCon: {
     marginTop: 15,
-  },
-  mascotContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   bottom: {
     paddingBottom: 12,

@@ -1,0 +1,39 @@
+# Render blueprint for the game server (render.com -> New -> Blueprint -> this repo).
+# Values marked `sync: false` are asked for in the dashboard and never stored here.
+services:
+  - type: web
+    name: fuzzy-fun-server
+    runtime: docker
+    rootDir: server
+    plan: free
+    # One instance only: the live game lives in the process's memory.
+    numInstances: 1
+    healthCheckPath: /health
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: AGENT_SECRET_KEY
+        sync: false
+      - key: SOLANA_RPC
+        sync: false
+      - key: CHAIN_MODE
+        value: program
+      - key: PROGRAM_ID
+        sync: false
+      - key: TREASURY_PUBKEY
+        sync: false
+      - key: ADMIN_TOKEN
+        sync: false
+      # base64 of the Firebase key file: base64 -i firebase-service-account.json
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash,gemini-flash-lite-latest
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: ELEVENLABS_VOICE_ID
+        sync: false
